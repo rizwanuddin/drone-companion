@@ -2,6 +2,8 @@
 
 C++ companion-computer software for an ArduPilot quadcopter. It reads live flight data (MAVLink) from either the ArduPilot simulator or a real flight controller, and is built to run on a Raspberry Pi mounted on the drone.
 
+The goal of the project is a drone that **detects other drones**. The onboard camera streams video from the Pi over Wi-Fi, a detection model runs on a laptop, and the results come back to the Pi and the flight controller. The telemetry, MAVLink relay and camera stream below are the groundwork for that. Detection itself is not built yet.
+
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![CMake](https://img.shields.io/badge/build-CMake-informational)
 ![ArduPilot](https://img.shields.io/badge/autopilot-ArduPilot-green)
@@ -213,6 +215,7 @@ Requested ATTITUDE and POSITION from the drone
 - [ ] Short low hover in Stabilize
 - [ ] `TelemetrySample` struct to separate parsing from output
 - [ ] Flight logging to CSV
+- [ ] Detect other drones in the camera feed (model on the laptop, detections sent back to the Pi)
 - [ ] Sending commands from code (arm, takeoff, fly to a point, land)
 - [ ] Multithreaded pipeline (reader thread + ring buffer)
 - [ ] Unit tests and simulator-based CI (GitHub Actions)
