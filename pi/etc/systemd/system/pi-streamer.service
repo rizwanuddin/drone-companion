@@ -1,0 +1,14 @@
+[Unit]
+Description=Pi camera MJPEG streamer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=faisalshariff
+Environment=STREAM_W=1280 STREAM_H=720 STREAM_FPS=30
+ExecStart=/usr/bin/python3 /home/faisalshariff/pi_streamer.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
