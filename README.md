@@ -21,6 +21,7 @@ C++ companion-computer software for an ArduPilot quadcopter. It reads live fligh
 - Builds a **Raspberry Pi (Linux arm64)** version of the same program from a Mac using Docker
 
 The same code runs against the simulator and the real drone. Only the connection ("link") changes.
+<img width="2016" height="1134" alt="IMG_0907" src="https://github.com/user-attachments/assets/0af98543-a12b-4d06-9373-b8a840698276" />
 
 ---
 
