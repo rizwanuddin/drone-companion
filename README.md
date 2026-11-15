@@ -78,7 +78,7 @@ sequenceDiagram
 | Flight controller | MicoAir405v2 | ArduCopter 4.7.2, BMI088 IMU, SPL06 barometer |
 | GPS + compass | HGLRC M100-5883 | GPS on UART (SERIAL3), compass (QMC5883P) on I2C. Both detected and healthy on the bench. Compass calibrated. GPS fix outdoors not yet confirmed |
 | Companion computer | Raspberry Pi Zero 2 W | Runs this program on the drone. Connects to the FC over USB and relays MAVLink to QGroundControl over Wi-Fi via mavlink-router |
-| Camera | Raspberry Pi camera module |
+| Camera | Raspberry Pi camera module | Live camera feedback and is also used for objection detection (planned) |
 | Rangefinder | Garmin LIDAR-Lite v3 | Planned (downward-facing) |
 
 ---
