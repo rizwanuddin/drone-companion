@@ -6,3 +6,4 @@ build-pi/
 .env
 askpass.sh
 pissh*.sh
+Telemetry/
