@@ -133,6 +133,7 @@ int main(int argc, char* argv[]) {
         // 1b. Print a one-line status every 2 seconds (once we've heard from the drone)
         double secondsSinceStatus =
             std::chrono::duration<double>(now - lastStatusPrint).count();
+        drone.checkLink();   // prints LINK LOST if the drone went quiet
         if (secondsSinceStatus >= 2.0 && drone.mode != -1) {
             drone.printStatus();
             lastStatusPrint = now;
@@ -175,8 +176,9 @@ int main(int argc, char* argv[]) {
                     requestMessage(link, MAVLINK_MSG_ID_GPS_RAW_INT, 1);
                     requestMessage(link, MAVLINK_MSG_ID_SYS_STATUS, 1);
                     requestMessage(link, MAVLINK_MSG_ID_EXTENDED_SYS_STATE, 2);
+                    requestMessage(link, MAVLINK_MSG_ID_SERVO_OUTPUT_RAW, 2);
                     alreadyRequested = true;
-                    std::cout << "Requested ATTITUDE, POSITION, GPS_RAW, SYS_STATUS and EXTENDED_SYS_STATE" << std::endl;
+                    std::cout << "Asked the drone for attitude, position, GPS, battery, landed state and motors" << std::endl;
                 }
             }
 
@@ -212,6 +214,15 @@ int main(int argc, char* argv[]) {
                 drone.onLandedState(ext.landed_state);
             }
 
+            if (message.msgid == MAVLINK_MSG_ID_SERVO_OUTPUT_RAW) {
+                mavlink_servo_output_raw_t servo;
+                mavlink_msg_servo_output_raw_decode(&message, &servo);
+                // Only the first 8 outputs (port 0). Outputs 1-4 are our motors.
+                if (servo.port == 0) {
+                    drone.onMotors(servo.servo1_raw, servo.servo2_raw, servo.servo3_raw, servo.servo4_raw);
+                }
+            }
+
             if (message.msgid == MAVLINK_MSG_ID_SYS_STATUS) {
                 mavlink_sys_status_t sys;
                 mavlink_msg_sys_status_decode(&message, &sys);
@@ -227,7 +238,7 @@ int main(int argc, char* argv[]) {
                 memcpy(text, statusText.text, 50);
                 text[50] = '\0';
 
-                std::cout << "[FC MESSAGE] " << text << std::endl;
+                std::cout << GREY << "💬 FC: " << text << RESET << std::endl;
             }
         }
     }
