@@ -6,6 +6,7 @@
 #include <common/mavlink.h>
 #include "links/UdpLink.h"
 #include "links/SerialLink.h"
+#include "DroneState.h"
 
 const double RAD_TO_DEG = 57.2957795;
 
@@ -114,6 +115,10 @@ int main(int argc, char* argv[]) {
     std::chrono::steady_clock::time_point lastHeartbeatSent =
         std::chrono::steady_clock::now() - std::chrono::seconds(2);
 
+    // The co-pilot's memory: everything we know about the drone right now
+    DroneState drone;
+    std::chrono::steady_clock::time_point lastStatusPrint = std::chrono::steady_clock::now();
+
     while (true) {
         // 1. Say hello once per second
         std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
@@ -123,6 +128,14 @@ int main(int argc, char* argv[]) {
         if (secondsSinceLastHeartbeat >= 1.0) {
             sendHeartbeat(link);
             lastHeartbeatSent = now;
+        }
+
+        // 1b. Print a one-line status every 2 seconds (once we've heard from the drone)
+        double secondsSinceStatus =
+            std::chrono::duration<double>(now - lastStatusPrint).count();
+        if (secondsSinceStatus >= 2.0 && drone.mode != -1) {
+            drone.printStatus();
+            lastStatusPrint = now;
         }
 
         // 2. Read whatever arrived (gives up after 1 second on UDP)
@@ -145,19 +158,25 @@ int main(int argc, char* argv[]) {
                 mavlink_heartbeat_t heartbeat;
                 mavlink_msg_heartbeat_decode(&message, &heartbeat);
 
+                // Only listen to the autopilot itself (not cameras/other gadgets)
+                if (heartbeat.autopilot == MAV_AUTOPILOT_INVALID) {
+                    continue;
+                }
+
                 bool isArmed = false;
                 if (heartbeat.base_mode & MAV_MODE_FLAG_SAFETY_ARMED) {
                     isArmed = true;
                 }
-                std::cout << "[HEARTBEAT] armed=" << (isArmed ? "yes" : "no")
-                          << " mode=" << heartbeat.custom_mode << std::endl;
+                drone.onHeartbeat(isArmed, (int)heartbeat.custom_mode);
 
                 if (alreadyRequested == false) {
                     requestMessage(link, MAVLINK_MSG_ID_ATTITUDE, 4);
                     requestMessage(link, MAVLINK_MSG_ID_GLOBAL_POSITION_INT, 2);
                     requestMessage(link, MAVLINK_MSG_ID_GPS_RAW_INT, 1);
+                    requestMessage(link, MAVLINK_MSG_ID_SYS_STATUS, 1);
+                    requestMessage(link, MAVLINK_MSG_ID_EXTENDED_SYS_STATE, 2);
                     alreadyRequested = true;
-                    std::cout << "Requested ATTITUDE, POSITION and GPS_RAW from the drone" << std::endl;
+                    std::cout << "Requested ATTITUDE, POSITION, GPS_RAW, SYS_STATUS and EXTENDED_SYS_STATE" << std::endl;
                 }
             }
 
@@ -165,10 +184,8 @@ int main(int argc, char* argv[]) {
                 mavlink_attitude_t attitude;
                 mavlink_msg_attitude_decode(&message, &attitude);
 
-                std::cout << std::fixed << std::setprecision(1)
-                          << "[ATTITUDE] roll=" << attitude.roll * RAD_TO_DEG
-                          << " pitch=" << attitude.pitch * RAD_TO_DEG
-                          << " yaw=" << attitude.yaw * RAD_TO_DEG << std::endl;
+                // Not printed anymore (too spammy). The co-pilot doesn't need it yet.
+                (void)attitude;
             }
 
             if (message.msgid == MAVLINK_MSG_ID_GLOBAL_POSITION_INT) {
@@ -179,22 +196,27 @@ int main(int argc, char* argv[]) {
                 double longitude = position.lon / 10000000.0;
                 double altitude = position.relative_alt / 1000.0;
 
-                std::cout << std::fixed << std::setprecision(7)
-                          << "[POSITION] lat=" << latitude
-                          << " lon=" << longitude
-                          << std::setprecision(2)
-                          << " alt=" << altitude << "m" << std::endl;
+                drone.onPosition(latitude, longitude, altitude);
             }
 
             if (message.msgid == MAVLINK_MSG_ID_GPS_RAW_INT) {
                 mavlink_gps_raw_int_t gps;
                 mavlink_msg_gps_raw_int_decode(&message, &gps);
 
-                std::cout << std::fixed << std::setprecision(7)
-                          << "[GPS_RAW] " << fixTypeName(gps.fix_type)
-                          << " satellites=" << (int)gps.satellites_visible
-                          << " lat=" << gps.lat / 10000000.0
-                          << " lon=" << gps.lon / 10000000.0 << std::endl;
+                drone.onGps(gps.satellites_visible);
+            }
+
+            if (message.msgid == MAVLINK_MSG_ID_EXTENDED_SYS_STATE) {
+                mavlink_extended_sys_state_t ext;
+                mavlink_msg_extended_sys_state_decode(&message, &ext);
+                drone.onLandedState(ext.landed_state);
+            }
+
+            if (message.msgid == MAVLINK_MSG_ID_SYS_STATUS) {
+                mavlink_sys_status_t sys;
+                mavlink_msg_sys_status_decode(&message, &sys);
+                // voltage_battery is in millivolts, so divide by 1000 to get volts
+                drone.onBattery(sys.voltage_battery / 1000.0);
             }
 
             if (message.msgid == MAVLINK_MSG_ID_STATUSTEXT) {
