@@ -210,7 +210,7 @@ Requested ATTITUDE and POSITION from the drone
 - [x] GPS and compass wired and detected (QMC5883P needs Copter 4.7.2)
 - [x] Pi relays MAVLink to QGroundControl (mavlink-router as a systemd service)
 - [x] Xbox joystick through QGC, radio and GCS failsafe bench-tested (props off)
-- [ ] GPS fix outdoors, compass recalibration for a green bar, heading check
+- [x] GPS fix outdoors, compass recalibration for a green bar, heading check
 - [ ] Measure joystick latency over Wi-Fi
 - [ ] Short low hover in Stabilize
 - [ ] `TelemetrySample` struct to separate parsing from output
